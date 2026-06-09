@@ -1,0 +1,18 @@
+# gitleaks configuration — extends the built-in ruleset.
+# Docs: https://github.com/gitleaks/gitleaks
+title = "Secret scan config"
+
+[extend]
+# Keep all of gitleaks' built-in provider rules (AWS, Google, OpenAI, Stripe,
+# Plaid, SendGrid, private keys, etc.) and layer the allowlist below on top.
+useDefault = true
+
+[allowlist]
+description = "Known false positives — keep conservative; do not allowlist real source files"
+paths = [
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)yarn\.lock$''',
+  '''(^|/)packages\.lock\.json$''',
+  '''(^|/)env-template\.txt$''',
+  '''(\.env\.example|\.env\.template|\.env\.sample)$''',
+]

@@ -1,0 +1,19 @@
+# Secret scanning — blocks new secrets from being committed.
+# Engine: gitleaks (https://github.com/gitleaks/gitleaks); rules in .gitleaks.toml
+#
+# One-time setup per clone (see SECURITY-SCANNING.md):
+#   1. Install gitleaks:    winget install gitleaks
+#                           (or: scoop install gitleaks  |  brew install gitleaks)
+#   2. Install pre-commit:  pip install pre-commit
+#   3. Enable the hook:     pre-commit install
+#
+# The hook scans only STAGED changes, so it blocks NEW secrets without choking
+# on existing history. For a full history/working-tree audit run: gitleaks detect
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: Detect hardcoded secrets (gitleaks)
+        entry: gitleaks git --pre-commit --redact --staged --verbose
+        language: system
+        pass_filenames: false
