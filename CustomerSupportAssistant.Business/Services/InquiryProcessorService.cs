@@ -2,6 +2,7 @@ using Azure.AI.OpenAI;
 using CustomerSupportAssistant.Domain.Dtos;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
+using System.Diagnostics;
 
 namespace CustomerSupportAssistant.Business.Services
 {
@@ -18,6 +19,10 @@ namespace CustomerSupportAssistant.Business.Services
 
         public async Task<InquiryAnalysisResult> AnalyzeInquiryAsync(InquiryRequestDto inquiry)
         {
+
+            var traceId = Guid.NewGuid().ToString();
+    var stopwatch = Stopwatch.StartNew();
+    _logger.LogInformation("[AI-{TraceId}] Incoming Inquiry: {@Inquiry}", traceId, inquiry);
             string systemPrompt = "You are an expert Azure App Service Support Assistant. Only respond with JSON.";
 
             string userPrompt = $@"
@@ -57,9 +62,11 @@ JSON format:
                         MaxTokens = 1000
                     });
 
+                     stopwatch.Stop();
+
                 var content = chatResponse.Value.Choices[0].Message.Content?.Trim();
 
-                _logger.LogInformation("Raw OpenAI Response: {content}", content);
+                _logger.LogInformation("[AI-{TraceId}] OpenAI responded in {ElapsedMs}ms\nResponse:\n{Content}", traceId, stopwatch.ElapsedMilliseconds, content);
 
                 var result = JsonSerializer.Deserialize<InquiryAnalysisResult>(content!, new JsonSerializerOptions
                 {
@@ -68,7 +75,7 @@ JSON format:
 
                 if (result == null || result.RootCauses == null || result.RootCauses.Count == 0)
                 {
-                    _logger.LogWarning("AI response parsed, but no valid root causes found.");
+                    _logger.LogWarning("[AI-{TraceId}] Deserialization returned null", traceId);
                     return new InquiryAnalysisResult
                     {
                         Eli5Explanation = "The AI responded but did not return meaningful suggestions."
@@ -79,7 +86,8 @@ JSON format:
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to analyze inquiry using OpenAI.");
+                stopwatch.Stop();
+                _logger.LogError(ex, "[AI-{TraceId}] Error processing AI inquiry after {ElapsedMs}ms", traceId, stopwatch.ElapsedMilliseconds);
                 return new InquiryAnalysisResult
                 {
                     Eli5Explanation = "The AI response could not be processed. Please try again later."
