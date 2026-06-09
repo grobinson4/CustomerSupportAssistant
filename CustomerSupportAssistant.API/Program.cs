@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Identity.Web;
 using Azure;
 using Azure.AI.OpenAI;
+using Microsoft.ApplicationInsights.Extensibility;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,9 +34,20 @@ builder.Services.AddSingleton<OpenAIService>();
 builder.Services.AddLogging();
 builder.Services.AddSingleton(_ =>
 {
-    var endpoint = new Uri(builder.Configuration["AzureOpenAI:Endpoint"]);
-    var key = new AzureKeyCredential(builder.Configuration["AzureOpenAI:Key"]);
-    return new OpenAIClient(endpoint, key);
+    var endpoint = builder.Configuration["AzureOpenAI:Endpoint"];
+    var key = builder.Configuration["AzureOpenAI:Key"];
+
+    if (string.IsNullOrEmpty(endpoint) || string.IsNullOrEmpty(key))
+    {
+        throw new InvalidOperationException("Azure OpenAI configuration is missing or invalid.");
+    }
+
+    return new OpenAIClient(new Uri(endpoint), new AzureKeyCredential(key));
+});
+
+builder.Services.AddApplicationInsightsTelemetry(options =>
+{
+    options.ConnectionString = builder.Configuration["ApplicationInsights:ConnectionString"];
 });
 
 
